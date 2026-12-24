@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SilentSOS: Gesture-Based Emergency Alert</title>
+<style>
+:root{--bg:#fff;--card:#f3f4f8;--text:#14161f;--accent:#e11d48}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--card:#1b1e29;--text:#eef0f6}}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+section{max-width:850px;margin:auto;padding:36px 20px}
+h1{font-size:2.6rem;margin:0}h2{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:18px}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 18px;margin:4px;font-size:1rem;cursor:pointer}
+#status{font-size:1.3rem;font-weight:bold;min-height:2em}
+/* design upgrade */
+html{scroll-behavior:smooth}
+body{background:radial-gradient(circle at 15% 0,rgba(225,29,72,.2),transparent 40%),radial-gradient(circle at 90% 30%,rgba(99,102,241,.2),transparent 40%),var(--bg)}
+section:first-of-type{text-align:center;padding-top:80px}
+h1{font-size:clamp(2.6rem,9vw,4.5rem);background:linear-gradient(90deg,#e11d48,#8b5cf6,#e11d48);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+.hands{font-size:2.5rem}.hands span{display:inline-block;margin:0 8px;animation:bob 2s ease-in-out infinite}
+.hands span:nth-child(2){animation-delay:.25s}.hands span:nth-child(3){animation-delay:.5s}.hands span:nth-child(4){animation-delay:.75s}
+.cta{display:inline-block;margin-top:14px;padding:13px 28px;border-radius:30px;background:var(--accent);color:#fff;text-decoration:none;animation:pulse 2s infinite}
+.card{border:1px solid rgba(139,92,246,.3);transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(139,92,246,.3)}
+button{transition:transform .2s}button:hover{transform:scale(1.05)}
+@keyframes shine{to{background-position:200%}}
+@keyframes bob{50%{transform:translateY(-12px)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(225,29,72,.6)}100%{box-shadow:0 0 0 18px rgba(225,29,72,0)}}
+@supports (animation-timeline:view()){section:not(:first-of-type){animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 35%}}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section>
+<div class="hands" aria-hidden="true"><span>✋</span><span>✊</span><span>✋</span><span>✊</span></div>
+<h1>SilentSOS</h1>
+<p>Ask for help without speaking or touching your phone. A webcam detects a secret hand sequence and raises an alert.</p>
+<a class="cta" href="#demo">Try the live demo</a>
+</section>
+<section id="demo">
+<h2>Try it live with your hand</h2>
+<p>Show ✋ ✊ ✋ ✊, holding each briefly. Type PIN <b>27</b> to really cancel, or press the fake cancel. Video stays in your browser and nothing is sent.</p>
+<button id="start">Start camera</button><button id="fake">Fake cancel</button>
+<input id="pin" inputmode="numeric" maxlength="2" placeholder="PIN" aria-label="PIN" style="padding:11px;width:70px">
+<p id="status" aria-live="polite">Camera is off</p>
+<video id="cam" playsinline muted style="width:100%;border-radius:14px;transform:scaleX(-1)"></video>
+</section>
+<section>
+<h2>Features</h2>
+<div class="grid">
+<div class="card"><b>Gesture trigger</b><br>Palm, fist, palm, fist.</div>
+<div class="card"><b>Duress cancel</b><br>A fake cancel still sends the alert.</div>
+<div class="card"><b>Stealth screen</b><br>Looks like a simple clock.</div>
+<div class="card"><b>Video evidence</b><br>Saves a short clip and can send it by Telegram.</div>
+</div>
+</section>
+<section>
+<h2>Built with</h2>
+<p>Python · OpenCV · MediaPipe · NumPy · Telegram Bot API</p>
+<h2>Limitations</h2>
+<p>A student prototype, not a certified safety system. It needs the program running, a clear camera view, good light and internet for alerts.</p>
+<h2>Developer</h2>
+<p>M. Jyothi Tulasi · B.Tech · <a href="mailto:jyothitulasi964@email.com" style="color:var(--accent)">jyothitulasi964@email.com</a></p>
+</section>
+<script type="module">
+const $=id=>document.getElementById(id), out=$('status'), cam=$('cam');
+const seq=['palm','fist','palm','fist'];
+let step=0, last=null, since=0, used=false, started=0, alertAt=0;
+const say=t=>{if(out.textContent!==t)out.textContent=t};
+function finish(t){alertAt=0;step=0;$('pin').value='';say(t)}
+function poseOf(p){
+  const d=i=>Math.hypot(p[i].x-p[0].x,p[i].y-p[0].y);
+  const up=[8,12,16,20].filter(t=>d(t)>d(t-2)).length;
+  return up===4?'palm':up===0?'fist':null;
+}
+$('pin').oninput=e=>{if(alertAt&&e.target.value==='27')finish('Really cancelled')};
+$('fake').onclick=()=>{if(alertAt)finish('Shows "cancelled", but the real app still sends the alert')};
+$('start').onclick=async()=>{
+  $('start').disabled=true; say('Loading...');
+  try{
+    const v='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const {FilesetResolver,HandLandmarker}=await import(v+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(v+'/wasm');
+    const model=await HandLandmarker.createFromOptions(files,{runningMode:'VIDEO',numHands:1,
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'}});
+    cam.srcObject=await navigator.mediaDevices.getUserMedia({video:true});
+    await cam.play(); say('Show your palm');
+    (function loop(){
+      const now=performance.now();
+      const hand=model.detectForVideo(cam,now).landmarks[0];
+      const pose=hand?poseOf(hand):null;
+      if(pose!==last){last=pose;since=now;used=false}
+      if(alertAt){
+        if(now>=alertAt)finish('Demo alert triggered (nothing was sent)');
+        else say('Sending in '+Math.ceil((alertAt-now)/1000));
+      }else{
+        if(step&&now-started>8000){step=0;say('Too slow, start again')}
+        if(!used&&pose===seq[step]&&now-since>400){
+          if(!step)started=now;
+          step++;used=true;say('Step '+step+' of 4');
+          if(step===4){alertAt=now+5000;step=0}
+        }
+      }
+      requestAnimationFrame(loop);
+    })();
+  }catch(e){say('Could not start: allow camera access and check your internet');$('start').disabled=false}
+};
+</script>
+</body>
+</html>
